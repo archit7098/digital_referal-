@@ -32,6 +32,11 @@
         #qrcode img {
             margin: auto;
         }
+        /* Disable button when sharing */
+        #shareButton:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
     </style>
 </head>
 <body class="bg-gray-100 flex items-center justify-center min-h-screen p-4">
@@ -109,8 +114,10 @@
         // Generate the QR Code
         window.onload = function() {
             const appointmentUrl = "https://archit7098.github.io/appointment/";
+            const cardUrl = "https://archit7098.github.io/digital_referal-/"; // <-- URL of the card itself
             
             try {
+                // QR Code still points to the appointment link for direct action
                 new QRCode(document.getElementById("qrcode"), {
                     text: appointmentUrl,
                     width: 176, // 11rem (w-44)
@@ -126,35 +133,50 @@
 
             // --- Share Button Logic ---
             const shareButton = document.getElementById('shareButton');
+            let isSharing = false; // Add state to prevent double-clicking
+
             const shareData = {
                 title: 'A Message of Support',
                 text: "Sharing this with you because I care. I found this helpful on my own journey, and I wanted you to know this support is here for you too, if you ever need it. No pressure, just hope.",
-                url: appointmentUrl
+                url: cardUrl // <-- This now shares the CARD link
             };
 
             // Message element for copy fallback
             const messageEl = document.createElement('div');
-            messageEl.textContent = 'Appointment link copied!';
+            messageEl.textContent = 'Card link copied!'; // <-- Updated message
             messageEl.className = 'fixed bottom-5 left-1/2 -translate-x-1/2 bg-gray-800 text-white px-4 py-2 rounded-lg shadow-lg transition-all duration-300 ease-in-out opacity-0';
             document.body.appendChild(messageEl);
 
             if (navigator.share) {
                 // Use Web Share API if available
                 shareButton.addEventListener('click', async () => {
+                    if (isSharing) return; // Prevent double-click
+                    
+                    isSharing = true;
+                    shareButton.disabled = true; // Disable button
+                    
                     try {
                         await navigator.share(shareData);
                     } catch (err) {
                         // Don't log an error if the user simply canceled the share sheet
-                        if (err.name !== 'AbortError' && !err.message.includes('Share canceled')) {
+                        if (err.name !== 'AbortError' && !err.message.includes('Share canceled') && !err.message.includes('An earlier share has not yet completed')) {
                             console.error('Error sharing:', err);
                         }
+                    } finally {
+                        isSharing = false; // Re-enable after share is done
+                        shareButton.disabled = false; // Re-enable button
                     }
                 });
             } else {
                 // Fallback to copy link
                 shareButton.addEventListener('click', () => {
+                    if (isSharing) return; // Prevent double-click
+
+                    isSharing = true;
+                    shareButton.disabled = true;
+
                     const textArea = document.createElement('textarea');
-                    textArea.value = appointmentUrl;
+                    textArea.value = cardUrl; // <-- This now copies the CARD link
                     textArea.style.position = 'fixed'; // Prevent scrolling to bottom
                     textArea.style.top = '0';
                     textArea.style.left = '0';
@@ -177,10 +199,15 @@
                         messageEl.classList.remove('opacity-0');
                         setTimeout(() => {
                            messageEl.classList.add('opacity-0');
-                           messageEl.textContent = 'Appointment link copied!'; // Reset
+                           messageEl.textContent = 'Card link copied!'; // Reset
                         }, 2000);
+                    } finally {
+                        document.body.removeChild(textArea);
+                        setTimeout(() => { // Add a small delay to prevent immediate re-click
+                            isSharing = false;
+                            shareButton.disabled = false;
+                        }, 300);
                     }
-                    document.body.removeChild(textArea);
                 });
             }
         };
